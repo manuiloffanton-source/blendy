@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ru" class="loading">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blendy — Смузи из настоящих фруктов</title>
+  <meta name="description" content="Интерактивная коллекция смузи Blendy. Выбирайте один из четырёх вкусов — ягоды, киви, банан или клубника.">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://images.higgs.ai">
+  <style>
+    /* Локальные WOFF2. Тексты лицензий включены в конец документа. */
+    @font-face {
+      font-family: Montserrat;
+      font-weight: 500 700;
+      font-display: swap;
+      unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+      src: url(data:font/woff2;base64,{{cyrillic}}) format("woff2");
+    }
+    @font-face {
+      font-family: Montserrat;
+      font-weight: 500 700;
+      font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      src: url(data:font/woff2;base64,{{latin}}) format("woff2");
+    }
+    @font-face {
+      font-family: "Baloo 2";
+      font-weight: 800;
+      font-display: swap;
+      src: url(data:font/woff2;base64,{{baloo}}) format("woff2");
+    }
+    :root {
+      --u: 1px;
+      --n: clamp(.5px, min(100vw / 1440, 100vh / 900), 1.3px);
+      --fy: 0px;
+      --ease: cubic-bezier(.22, .8, .3, 1);
+    }
+    * { box-sizing: border-box }
+    html, body { height: 100%; margin: 0; overflow: hidden; touch-action: pan-y }
+    body {
+      background: #C2B0DC;
+      color: #fff;
+      font: 500 calc(21 * var(--n))/1.2 Montserrat, system-ui, sans-serif;
+      font-synthesis: none;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      -webkit-text-size-adjust: 100%;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .stage, .ui { position: fixed; inset: 0; overflow: hidden }
+    .slide, .layer { position: absolute; inset: 0; pointer-events: none }
+    .slide { overflow: hidden; visibility: hidden }
+    .slide.active { visibility: visible; z-index: 2 }
+    .slide.incoming { visibility: visible; z-index: 1 }
+    .frame {
+      position: absolute;
+      width: calc(1440 * var(--u)); height: calc(900 * var(--u));
+      left: calc(50% - 720 * var(--u)); top: calc(50% - 450 * var(--u) + var(--fy));
+    }
+    .layer > * { position: absolute }
+    @media (prefers-reduced-motion: no-preference) {
+      .active .layer, .incoming .layer { will-change: transform }
+      .active, .incoming { will-change: clip-path }
+      .corner .object { transform: translateZ(0) }
+    }
+    .word h1 { width: max-content; white-space: nowrap; margin: 0; font-weight: 700; line-height: 1 }
+    .baseline { display: inline-block; width: 0; height: 0; vertical-align: baseline }
+    .shadow i {
+      border-radius: 50%;
+      background: radial-gradient(closest-side, rgba(60,40,80,.22), transparent);
+      filter: blur(calc(4 * var(--u)));
+    }
+    .crop {
+      width: 100%; height: 100%;
+      background-image: var(--sheet);
+      background-repeat: no-repeat;
+      transform: rotate(var(--angle));
+    }
+    .corner .crop { filter: blur(calc(9 * var(--u))) }
+    .fruit .crop, .corner .crop {
+      animation: float var(--duration) ease-in-out var(--delay) infinite alternate;
+    }
+    @keyframes float {
+      from { transform: translateY(calc(-7 * var(--u))) rotate(calc(var(--angle) - 3deg)) }
+      to { transform: translateY(calc(7 * var(--u))) rotate(calc(var(--angle) + 3deg)) }
+    }
+
+    /* Навигация привязана к окну. Подъём не затрагивает центрирование. */
+    .ui { pointer-events: none; z-index: 10; white-space: nowrap }
+    a, button {
+      appearance: none; pointer-events: auto; cursor: pointer; margin: 0; padding: 0;
+      background: none; border: 0; font: inherit; color: inherit; text-decoration: none;
+      text-shadow: 0 1px 6px rgba(90,70,40,.18);
+      -webkit-tap-highlight-color: transparent;
+    }
+    :focus-visible { outline: 2px solid white; outline-offset: 4px; border-radius: 3px }
+    header, nav, .account { display: flex; align-items: center }
+    header {
+      position: absolute; inset: calc(26 * var(--n)) calc(50 * var(--n)) auto;
+      height: calc(50 * var(--n));
+    }
+    .logo { font: 800 calc(51 * var(--n))/1 "Baloo 2", sans-serif; letter-spacing: -.02em }
+    nav, .buy, .notice { position: absolute; left: 50%; transform: translateX(-50%) }
+    nav { gap: calc(88 * var(--n)) }
+    nav button, .account button { padding: calc(6 * var(--n)) 0 }
+    .line {
+      position: absolute; bottom: calc(-2px - 2 * var(--n)); left: 0;
+      height: 2px; border-radius: 2px; background: white;
+      transition: width .6s cubic-bezier(.65,0,.35,1), transform .6s cubic-bezier(.65,0,.35,1);
+    }
+    .account { margin-left: auto; gap: calc(22 * var(--n)) }
+    .account span { opacity: .9 }
+    .buy {
+      bottom: calc(36 * var(--n)); padding: calc(10 * var(--n)) calc(16 * var(--n));
+      font-weight: 600; letter-spacing: .2em;
+    }
+    .arrow {
+      position: absolute; bottom: calc(30 * var(--n));
+      display: grid; place-items: center; width: calc(52 * var(--n)); height: calc(52 * var(--n));
+    }
+    .prev { left: calc(36 * var(--n)) }
+    .next { right: calc(36 * var(--n)) }
+    svg { width: calc(28 * var(--n)); height: auto; fill: none; stroke: white; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+    .notice { bottom: calc(90 * var(--n)); font-size: calc(16 * var(--n)); text-shadow: 0 1px 6px rgba(90,70,40,.18) }
+    .mobile { --n: 1px; --fy: 8px }
+    .mobile .ui { font-size: 15px }
+    .mobile header {
+      inset: max(16px, env(safe-area-inset-top)) 20px auto;
+      height: 40px;
+    }
+    .mobile .logo { font-size: 34px }
+    .mobile .account { gap: 10px }
+    .mobile nav { top: 52px; gap: 22px }
+    .mobile .buy { bottom: max(22px, env(safe-area-inset-bottom)) }
+    .mobile .arrow { width: 48px; height: 48px; bottom: max(12px, env(safe-area-inset-bottom)) }
+    .mobile .prev { left: max(8px, env(safe-area-inset-left)) }
+    .mobile .next { right: max(8px, env(safe-area-inset-right)) }
+    .mobile svg { width: 24px }
+    .mobile .notice { font-size: 13px; bottom: max(68px, calc(env(safe-area-inset-bottom) + 44px)) }
+    @media (max-width: 355px) {
+      .mobile header { left: 10px; right: 10px }
+      .mobile .account { gap: 6px; font-size: min(15px, 4.3vw) }
+      .mobile .logo { font-size: min(34px, 10vw) }
+      .mobile nav { gap: 3vw; font-size: min(15px, 4.55vw) }
+    }
+    .loading .stage, .loading .ui { visibility: hidden }
+    .loading .slide.active { visibility: hidden }
+    .loading .line { transition: none }
+    .intro .active:first-child .layer { animation: enter .9s var(--ease) backwards }
+    .reveal [data-rise] { animation: rise 1s var(--ease) var(--start) backwards }
+    @keyframes enter { from { transform: translate3d(var(--from),0,0) } to { transform: translate3d(0,0,0) } }
+    @keyframes rise { from { opacity: 0; translate: 0 14px } to { opacity: 1; translate: 0 0 } }
+    @media (prefers-reduced-motion: reduce) {
+      .fruit .crop, .corner .crop, .intro .active:first-child .layer, .reveal [data-rise] { animation: none }
+      .line { transition: none }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" id="start" aria-label="Вкусы смузи Blendy"></main>
+  <div class="ui">
+    <header>
+      <a class="logo" data-rise style="--start:250ms" href="#start" aria-label="Blendy — к началу">Blendy</a>
+      <nav data-rise style="--start:330ms" aria-label="Выберите вкус">
+        <button aria-current="true">Ягоды</button>
+        <button>Киви</button>
+        <button>Банан</button>
+        <button>Клубника</button>
+        <span class="line" aria-hidden="true"></span>
+      </nav>
+      <div class="account" data-rise style="--start:410ms">
+        <button data-demo>Корзина</button><span aria-hidden="true">|</span><button data-demo>Регистрация</button>
+      </div>
+    </header>
+    <button class="arrow prev" data-rise style="--start:490ms" aria-label="Предыдущий вкус">
+      <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M24 14H4 M12 6l-8 8 8 8"/></svg>
+    </button>
+    <a class="buy" data-rise data-demo style="--start:570ms" href="#demo">КУПИТЬ</a>
+    <button class="arrow next" data-rise style="--start:650ms" aria-label="Следующий вкус">
+      <svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 14h20 M16 6l8 8-8 8"/></svg>
+    </button>
+    <div class="notice" role="status" id="demo"></div>
+  </div>
+  <script>
+  'use strict';
+  const root = document.documentElement;
+  const stage = document.querySelector('.stage');
+  const tabs = [...document.querySelectorAll('nav button')];
+  const line = document.querySelector('.line');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const source = 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/';
+  const proxy = 'https://images.higgs.ai/?default=1&output=webp&w=2048&q=85&url=';
+  // Области листа [x, y, ширина, высота]. В сцене [объект, x, y, ширина, угол, отражение].
+  const flavors = [
+    {
+      color: '#C2B0DC', cache: 'berries.webp', file: 'hf_20261117_053958_8803e421-29b1-4c24-8efd-54cae3f479b4.png',
+      boxes: [[233,60,598,917], [1209,272,569,573], [265,1230,579,572], [1192,1192,626,641]],
+      bottle: [0,518,138,372],
+      fruit: [[2,383,178,104,0], [3,960,232,118,0], [1,295,478,129,-8],
+              [1,1247,455,123,15], [2,968,590,110,30]],
+      corner: [[1,-15,590,255,0], [3,1282,40,200,0]]
+    },
+    {
+      color: '#B4D58A', cache: 'kiwi.webp', file: 'hf_20261117_053958_b5695e60-72da-4b5b-bfb7-a091d528af75.png',
+      boxes: [[217,90,610,874], [1204,257,619,601], [250,1197,619,522], [1200,1186,633,650]],
+      bottle: [0,504,135,403],
+      fruit: [[2,376,170,144,-150,true], [3,960,228,152,0], [1,303,460,168,0],
+              [2,1187,462,148,-25], [2,946,606,150,10,true]],
+      corner: [[1,-10,575,260,0], [3,1285,30,200,0]]
+    },
+    {
+      color: '#F3DA8A', cache: 'banana.webp', file: 'hf_20261117_053958_6cf14029-4bce-4c9a-b9fc-1c5b185082e3.png',
+      boxes: [[194,76,579,873], [1205,228,596,597], [230,1181,624,648], [1193,1182,646,659]],
+      bottle: [0,512,135,383],
+      fruit: [[1,387,147,123,0], [2,970,223,136,-10,true], [3,298,483,132,15],
+              [2,1245,462,150,20], [3,950,582,130,-12]],
+      corner: [[3,0,585,235,0], [1,1280,30,190,0]]
+    },
+    {
+      color: '#F2AFC0', cache: 'strawberry.webp', file: 'hf_20261117_055135_cbfb5a8d-c52b-4358-a6ee-d941c6c42285.png',
+      boxes: [[226,88,594,887], [1190,216,561,653], [257,1168,604,662], [1240,1169,632,686]],
+      bottle: [0,512,135,386],
+      fruit: [[1,372,142,128,0], [2,955,225,117,20], [3,290,455,140,-10],
+              [3,1250,432,135,15], [2,962,558,146,-15]],
+      corner: [[1,-10,555,245,0], [1,1285,35,200,20]]
+    }
+  ];
+  const shadows = [[345,650,170,24], [720,708,320,30], [1318,638,160,22], [1045,760,150,22]];
+  const depth = { word: .40, shadow: .30, bottle: .15, fruit: .55, corner: .75 };
+  const unit = n => 'calc(' + n + ' * var(--u))';
+  function add(parent, tag, className) {
+    const node = document.createElement(tag);
+    node.className = className;
+    parent.append(node);
+    return node;
+  }
+  function place(node, x, y, w, h) {
+    Object.assign(node.style, {left: unit(x), top: unit(y), width: unit(w), height: unit(h)});
+  }
+  function sprite(layer, boxes, [id, x, y, width, angle = 0, flip = false]) {
+    const [bx, by, bw, bh] = boxes[id];
+    const scale = width / bw;
+    const object = add(layer, 'div', 'object');
+    place(object, x, y, width, bh * scale);
+    if (flip) object.style.transform = 'scaleX(-1)';
+    // Масштаб одинаков для окна, целого листа и смещения начала фрагмента.
+    const crop = add(object, 'div', 'crop');
+    crop.style.backgroundSize = unit(2048 * scale) + ' ' + unit(2048 * scale);
+    crop.style.backgroundPosition = unit(-bx * scale) + ' ' + unit(-by * scale);
+    crop.style.setProperty('--angle', angle + 'deg');
+    if (id) {
+      crop.style.setProperty('--duration', (3.2 + Math.random() * 1.8) + 's');
+      crop.style.setProperty('--delay', (-Math.random() * 4) + 's');
+    }
+  }
+  // При недоступности прокси используем тот же целый лист из репозитория.
+  async function loadSheet(image, section, data) {
+    const remote = proxy + encodeURIComponent(source + data.file);
+    const local = 'assets/images/' + data.cache;
+    const urls = navigator.onLine ? [remote, local] : [local, remote];
+    for (const url of urls) {
+      image.src = url;
+      try {
+        await image.decode();
+        if (image.naturalWidth !== 2048 || image.naturalHeight !== 2048) continue;
+        section.style.setProperty('--sheet', 'url("' + url + '")');
+        return;
+      } catch {
+        // Следующая попытка использует второй источник того же изображения.
+      }
+    }
+    console.warn('Не удалось загрузить лист смузи', data.cache);
+  }
+  const slides = flavors.map((data, i) => {
+    const image = new Image();
+    image.fetchPriority = i === 0 ? 'high' : 'auto';
+    const section = add(stage, 'section', i ? 'slide' : 'slide active');
+    section.setAttribute('aria-hidden', String(i !== 0));
+    section.style.backgroundColor = data.color;
+    const ready = loadSheet(image, section, data);
+    const frame = add(section, 'div', 'frame');
+    const layers = {};
+    for (const [name, factor] of Object.entries(depth)) {
+      const layer = layers[name] = add(frame, 'div', 'layer ' + name);
+      layer.style.setProperty('--from', factor * 100 + '%');
+      if (name !== 'word') layer.setAttribute('aria-hidden', 'true');
+    }
+    const title = add(layers.word, 'h1', 'title');
+    title.textContent = tabs[i].textContent;
+    const marker = add(title, 'span', 'baseline');
+    for (const [x,y,w,h] of shadows) place(add(layers.shadow, 'i', ''), x-w/2, y-h/2, w, h);
+    sprite(layers.bottle, data.boxes, data.bottle);
+    for (const name of ['fruit','corner']) data[name].forEach(item => sprite(layers[name], data.boxes, item));
+    return {section, layers, title, marker, image, ready};
+  });
+
+  let current = 0, target = 0, busy = false, started = false;
+  const ctx = document.createElement('canvas').getContext('2d');
+  const hasTracking = 'letterSpacing' in ctx;
+  // Некоторые версии WebKit возвращают ширину строки вместе с полями букв.
+  // В таком случае один раз измеряем видимый контур крайних букв на canvas.
+  const margins = new Map();
+  function glyphMargins(char) {
+    if (margins.has(char)) return margins.get(char);
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 640;
+    const pen = canvas.getContext('2d', {willReadFrequently:true});
+    pen.font = '700 600px Montserrat';
+    pen.fillText(char, 0, 480);
+    const pixels = pen.getImageData(0,0,640,640).data;
+    let min = 640, max = 0;
+    for (let i=3; i<pixels.length; i+=4) {
+      if (pixels[i] < 128) continue;
+      const x = (i >> 2) % 640;
+      min = Math.min(min, x);
+      max = Math.max(max, x+1);
+    }
+    const result = {left: min/600, right: (pen.measureText(char).width-max)/600};
+    margins.set(char, result);
+    return result;
+  }
+  function metrics(title, size, tracking) {
+    ctx.font = '700 ' + size + 'px Montserrat';
+    if (hasTracking) ctx.letterSpacing = (tracking * size) + 'px';
+    const text = title.textContent;
+    const m = ctx.measureText(text);
+    let advance = m.width;
+    if (!hasTracking) {
+      title.style.fontSize = size + 'px';
+      title.style.letterSpacing = tracking + 'em';
+      advance = title.getBoundingClientRect().width;
+    }
+    let left = m.actualBoundingBoxLeft, right = m.actualBoundingBoxRight;
+    if (left === 0 && right === m.width) {
+      left = -glyphMargins(text[0]).left * size;
+      right = advance - (glyphMargins(text[text.length-1]).right + tracking) * size;
+    } else if (!hasTracking) {
+      right += advance - size * tracking - m.width;
+    }
+    return { width: left + right, center: (right - left) / 2 };
+  }
+  function fitTitle({title, marker}, u, mobile) {
+    const limit = mobile ? Math.min(1440, innerWidth / u) * .92 : 1400;
+    let size = 445, tracking = .005;
+    if (metrics(title, size, tracking).width > (mobile ? limit : 1330)) {
+      tracking = -.035;
+      if (metrics(title, size, tracking).width > limit) {
+        let low = 0, high = size;
+        for (let i = 0; i < 16; i++) {
+          const mid = (low + high) / 2;
+          if (metrics(title, mid, tracking).width <= limit) low = mid;
+          else high = mid;
+        }
+        size = low;
+      }
+    }
+    const px = size * u;
+    title.style.fontSize = px + 'px';
+    title.style.letterSpacing = tracking + 'em';
+    const {center} = metrics(title, px, tracking);
+    const cap = ctx.measureText('Н').actualBoundingBoxAscent;
+    // Нулевая метка стоит на базовой линии. Центрируем именно прописные буквы.
+    const baseline = marker.getBoundingClientRect().top - title.getBoundingClientRect().top;
+    title.style.top = (403.5 * u + cap / 2 - baseline) + 'px';
+    title.style.left = (720 * u - center) + 'px';
+  }
+  function underline(index) {
+    const tab = tabs[index];
+    line.style.width = tab.getBoundingClientRect().width + 'px';
+    line.style.transform = 'translateX(' + tab.offsetLeft + 'px)';
+    tabs.forEach((item, i) => {
+      if (i === index) item.setAttribute('aria-current', 'true');
+      else item.removeAttribute('aria-current');
+    });
+  }
+  function layout() {
+    const w = innerWidth, h = innerHeight;
+    const mobile = (w <= 820 || h > w) && !(w > h && h <= 500);
+    root.classList.toggle('mobile', mobile);
+    const u = Math.max(.001, mobile ? Math.min(w / 640, (h - 200) / 620) : Math.min(w / 1440, h / 900));
+    root.style.setProperty('--u', u + 'px');
+    slides.forEach(slide => fitTitle(slide, u, mobile));
+    const nav = line.parentNode;
+    nav.style.gap = '';
+    if (!mobile) {
+      const room = 2 * (document.querySelector('.account').getBoundingClientRect().left - w / 2 - 12);
+      const total = tabs.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0);
+      if (nav.getBoundingClientRect().width > room) nav.style.gap = Math.max(0, (room-total)/3) + 'px';
+    }
+    underline(target);
+  }
+  window.addEventListener('resize', layout);
+
+  const curve = [
+    [0,0], [.031,.006], [.134,.012], [.206,.023], [.278,.047], [.34,.07],
+    [.412,.105], [.485,.158], [.546,.246], [.583,.55], [.62,.825],
+    [.69,.9], [.79,.94], [.85,.956], [.93,.975], [1,1]
+  ];
+  function cover(t) {
+    for (let i = 1; i < curve.length; i++) {
+      const [end, b] = curve[i];
+      if (t <= end) {
+        const [start, a] = curve[i-1];
+        const k = (t-start)/(end-start);
+        return a + (b-a) * k*k*(3-2*k);
+      }
+    }
+    return 1;
+  }
+  let frameId;
+  function finish() {
+    cancelAnimationFrame(frameId);
+    slides.forEach(({section, layers}, i) => {
+      section.classList.remove('incoming');
+      section.classList.toggle('active', i === target);
+      section.setAttribute('aria-hidden', String(i !== target));
+      section.style.clipPath = '';
+      for (const layer of Object.values(layers)) layer.style.transform = '';
+    });
+    current = target;
+    busy = false;
+  }
+  function go(index, dir) {
+    if (!started || busy || index === current || document.hidden) return;
+    busy = true;
+    root.classList.remove('intro');
+    target = index;
+    underline(target);
+    if (reduced.matches) return finish();
+    const a = slides[current], b = slides[target];
+    b.section.classList.add('incoming');
+    const start = performance.now();
+    function draw(now) {
+      const t = Math.max(0, (now - start) / 970);
+      if (t >= 1) return finish();
+      const c = cover(t);
+      a.section.style.clipPath = dir > 0 ? 'inset(0 ' + c*100 + '% 0 0)' : 'inset(0 0 0 ' + c*100 + '%)';
+      // Все слои занимают весь frame. Проценты пересчитываются и при повороте экрана.
+      const progress = Math.min(1, Math.max(0, (t-.5)/.42));
+      const remaining = (1-progress) ** 2; // 1 − easeOutQuad
+      const outgoing = 'translate3d(' + (-dir * c * 14) + '%,0,0)';
+      for (const name in depth) {
+        a.layers[name].style.transform = outgoing;
+        b.layers[name].style.transform = 'translate3d(' + (dir * remaining * depth[name] * 100) + '%,0,0)';
+      }
+      frameId = requestAnimationFrame(draw);
+    }
+    draw(start);
+  }
+  const step = dir => go((current + dir + slides.length) % slides.length, dir);
+  reduced.addEventListener('change', () => {
+    root.classList.remove('intro','reveal');
+    if (busy) finish();
+  });
+
+  let lastAction = -Infinity, pointer = null, noticeTimer;
+  function pause() { lastAction = performance.now() }
+  for (const event of ['pointerdown','pointerup','click','keydown','wheel','focusin']) {
+    document.addEventListener(event, pause, {passive: true, capture: true});
+  }
+  tabs.forEach((button, i) => button.addEventListener('click', () => go(i, i > current ? 1 : -1)));
+  document.querySelector('.prev').addEventListener('click', () => step(-1));
+  document.querySelector('.next').addEventListener('click', () => step(1));
+  document.querySelector('.logo').addEventListener('click', event => {
+    event.preventDefault();
+    go(0, -1);
+  });
+  const notice = document.querySelector('.notice');
+  document.querySelectorAll('[data-demo]').forEach(control => control.addEventListener('click', event => {
+    event.preventDefault();
+    clearTimeout(noticeTimer);
+    notice.textContent = 'Демонстрационная версия';
+    noticeTimer = setTimeout(() => { notice.textContent = '' }, 1800);
+  }));
+  document.addEventListener('keydown', event => {
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      step(event.key === 'ArrowRight' ? 1 : -1);
+    }
+  });
+  stage.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || busy) return;
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    stage.setPointerCapture(event.pointerId);
+  });
+  window.addEventListener('pointerup', event => {
+    if (pointer?.id !== event.pointerId) return;
+    const dx = event.clientX - pointer.x, dy = event.clientY - pointer.y;
+    pointer = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1);
+  });
+  window.addEventListener('pointercancel', e => {
+    if (pointer?.id === e.pointerId) { pointer = null; pause() }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      pointer = null;
+      if (busy) finish();
+    }
+  });
+
+  function show(animate) {
+    if (started) return;
+    layout();
+    // Зафиксируем начальную ширину линии до включения её CSS-перехода.
+    line.getBoundingClientRect();
+    started = true;
+    if (animate && !reduced.matches) root.classList.add('intro','reveal');
+    root.classList.remove('loading');
+    setInterval(() => {
+      if (!document.hidden && !pointer && performance.now() - lastAction >= 6000) step(1);
+    }, 2600);
+  }
+  setTimeout(() => {
+    show(false);
+    root.classList.remove('loading','intro','reveal');
+  }, 3000);
+  const fonts = Promise.all([
+    document.fonts.load('700 445px Montserrat', 'Ягоды'),
+    document.fonts.load('600 21px Montserrat', 'КУПИТЬ'),
+    document.fonts.load('500 21px Montserrat', 'Корзина | Регистрация'),
+    document.fonts.load('800 51px "Baloo 2"', 'Blendy')
+  ]).then(() => document.fonts.ready).then(() => {
+    margins.clear();
+    if (started) layout();
+  });
+  Promise.allSettled([fonts, slides[0].ready]).then(() => show(true));
+  </script>
+  <!--
+{{licenses}}
+  -->
+</body>
+</html>

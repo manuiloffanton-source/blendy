@@ -194,7 +194,7 @@
   // Области листа [x, y, ширина, высота]. В сцене [объект, x, y, ширина, угол, отражение].
   const flavors = [
     {
-      color: '#C2B0DC', file: 'hf_20261117_053958_8803e421-29b1-4c24-8efd-54cae3f479b4.png',
+      color: '#C2B0DC', cache: 'berries.webp', file: 'hf_20261117_053958_8803e421-29b1-4c24-8efd-54cae3f479b4.png',
       boxes: [[233,60,598,917], [1209,272,569,573], [265,1230,579,572], [1192,1192,626,641]],
       bottle: [0,518,138,372],
       fruit: [[2,383,178,104,0], [3,960,232,118,0], [1,295,478,129,-8],
@@ -202,7 +202,7 @@
       corner: [[1,-15,590,255,0], [3,1282,40,200,0]]
     },
     {
-      color: '#B4D58A', file: 'hf_20261117_053958_b5695e60-72da-4b5b-bfb7-a091d528af75.png',
+      color: '#B4D58A', cache: 'kiwi.webp', file: 'hf_20261117_053958_b5695e60-72da-4b5b-bfb7-a091d528af75.png',
       boxes: [[217,90,610,874], [1204,257,619,601], [250,1197,619,522], [1200,1186,633,650]],
       bottle: [0,504,135,403],
       fruit: [[2,376,170,144,-150,true], [3,960,228,152,0], [1,303,460,168,0],
@@ -210,7 +210,7 @@
       corner: [[1,-10,575,260,0], [3,1285,30,200,0]]
     },
     {
-      color: '#F3DA8A', file: 'hf_20261117_053958_6cf14029-4bce-4c9a-b9fc-1c5b185082e3.png',
+      color: '#F3DA8A', cache: 'banana.webp', file: 'hf_20261117_053958_6cf14029-4bce-4c9a-b9fc-1c5b185082e3.png',
       boxes: [[194,76,579,873], [1205,228,596,597], [230,1181,624,648], [1193,1182,646,659]],
       bottle: [0,512,135,383],
       fruit: [[1,387,147,123,0], [2,970,223,136,-10,true], [3,298,483,132,15],
@@ -218,7 +218,7 @@
       corner: [[3,0,585,235,0], [1,1280,30,190,0]]
     },
     {
-      color: '#F2AFC0', file: 'hf_20261117_055135_cbfb5a8d-c52b-4358-a6ee-d941c6c42285.png',
+      color: '#F2AFC0', cache: 'strawberry.webp', file: 'hf_20261117_055135_cbfb5a8d-c52b-4358-a6ee-d941c6c42285.png',
       boxes: [[226,88,594,887], [1190,216,561,653], [257,1168,604,662], [1240,1169,632,686]],
       bottle: [0,512,135,386],
       fruit: [[1,372,142,128,0], [2,955,225,117,20], [3,290,455,140,-10],
@@ -254,15 +254,31 @@
       crop.style.setProperty('--delay', (-Math.random() * 4) + 's');
     }
   }
+  // При недоступности прокси используем тот же целый лист из репозитория.
+  async function loadSheet(image, section, data) {
+    const remote = proxy + encodeURIComponent(source + data.file);
+    const local = 'assets/images/' + data.cache;
+    const urls = navigator.onLine ? [remote, local] : [local, remote];
+    for (const url of urls) {
+      image.src = url;
+      try {
+        await image.decode();
+        if (image.naturalWidth !== 2048 || image.naturalHeight !== 2048) continue;
+        section.style.setProperty('--sheet', 'url("' + url + '")');
+        return;
+      } catch {
+        // Следующая попытка использует второй источник того же изображения.
+      }
+    }
+    console.warn('Не удалось загрузить лист смузи', data.cache);
+  }
   const slides = flavors.map((data, i) => {
-    const url = proxy + encodeURIComponent(source + data.file);
     const image = new Image();
     image.fetchPriority = i === 0 ? 'high' : 'auto';
-    image.src = url;
     const section = add(stage, 'section', i ? 'slide' : 'slide active');
     section.setAttribute('aria-hidden', String(i !== 0));
     section.style.backgroundColor = data.color;
-    section.style.setProperty('--sheet', 'url("' + url + '")');
+    const ready = loadSheet(image, section, data);
     const frame = add(section, 'div', 'frame');
     const layers = {};
     for (const [name, factor] of Object.entries(depth)) {
@@ -276,7 +292,7 @@
     for (const [x,y,w,h] of shadows) place(add(layers.shadow, 'i', ''), x-w/2, y-h/2, w, h);
     sprite(layers.bottle, data.boxes, data.bottle);
     for (const name of ['fruit','corner']) data[name].forEach(item => sprite(layers[name], data.boxes, item));
-    return {section, layers, title, marker, image};
+    return {section, layers, title, marker, image, ready};
   });
 
   let current = 0, target = 0, busy = false, started = false;
@@ -510,7 +526,7 @@
     margins.clear();
     if (started) layout();
   });
-  Promise.allSettled([fonts, slides[0].image.decode()]).then(() => show(true));
+  Promise.allSettled([fonts, slides[0].ready]).then(() => show(true));
   </script>
   <!--
 Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)
@@ -533,7 +549,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded, 
+fonts, including any derivative works, can be bundled, embedded,
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The
@@ -627,7 +643,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded, 
+fonts, including any derivative works, can be bundled, embedded,
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The

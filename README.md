@@ -8,7 +8,22 @@
 
 Для локального запуска откройте `index.html` в браузере. Сборка и сервер не требуются. GitHub Pages публикует сайт из корня ветки `main`.
 
-Шрифты WOFF2, CSS, SVG и JavaScript встроены в HTML. Для первой загрузки изображений нужен интернет. Четыре прозрачных листа WebP 2048 × 2048 загружаются через `images.higgs.ai` по исходным ссылкам из задания. Если прокси или исходники станут недоступны, бутылки и фрукты могут не отображаться. При наличии разрешения можно хранить локальные копии тех же четырёх листов и заменить адреса в коде.
+Шрифты WOFF2, CSS, SVG и JavaScript встроены в HTML. Сайт запрашивает четыре прозрачных листа WebP 2048 × 2048 через `images.higgs.ai`. Если загрузка не удалась, он использует копии из `assets/images/`. Для запуска без интернета скачайте [весь проект в ZIP](https://github.com/manuiloffanton-source/blendy/archive/refs/heads/main.zip), распакуйте архив и откройте `index.html`. Сохраните расположение папки `assets` рядом с ним.
+
+## Файлы проекта
+
+| Путь | Содержимое |
+| --- | --- |
+| [index.html](index.html) | Готовая страница для браузера и GitHub Pages |
+| [src/index.template.html](src/index.template.html) | Редактируемый HTML, стили, JavaScript, координаты и исходные адреса изображений |
+| [assets/images](assets/images) | Четыре целых WebP-листа без повторного сжатия |
+| [assets/fonts](assets/fonts) | Montserrat с кириллицей и латиницей, Baloo 2 и обе лицензии OFL |
+| [tools/embed.py](tools/embed.py) | Встраивание шрифтов и лицензий средствами стандартной библиотеки Python 3 |
+| [tests](tests) | Браузерные проверки вёрстки, управления, анимации и загрузки ресурсов |
+
+### Изменение страницы
+
+Внесите правки в `src/index.template.html` и выполните `python3 tools/embed.py` из корня проекта. Команда обновит `index.html`. Перед отправкой обоих файлов в Git можно сверить их командой `python3 tools/embed.py --check`.
 
 ## Управление и реализация
 
@@ -32,6 +47,30 @@
 | Safari 27.2 | 1710 × 860 | 59,1–59,2 Гц | 32 мс |
 
 Это замеры вызовов браузера в одном прогоне. Они не гарантируют вывод 60 кадров в секунду. В Safari встречались задержки в начале переходов.
+
+### Повторная проверка
+
+Только для автоматических тестов нужны Node.js, Playwright, Chrome и WebKit. Сам сайт открывается без них. Пример запуска из корня репозитория при установленном Chrome и Node.js с npm.
+
+```sh
+npm install --no-save --no-package-lock playwright
+npx playwright install webkit
+node tests/layout.cjs chromium
+node tests/layout.cjs webkit
+node tests/timing.cjs
+node tests/touch.cjs
+node tests/images.cjs chromium
+node tests/images.cjs webkit
+node tests/performance.cjs chromium
+```
+
+По умолчанию тесты открывают локальный `index.html`. Скриншоты вёрстки сохраняются в `test-results/`. Для проверки сайта на Pages можно задать адрес через переменную окружения.
+
+```sh
+BLENDY_URL=https://manuiloffanton-source.github.io/blendy/ node tests/images.cjs chromium
+```
+
+Тест изображений проверяет все четыре вкуса с заблокированным прокси. Дополнительно он проверяет локальную копию без сети или загрузку с прокси на опубликованной странице.
 
 ## Права
 
